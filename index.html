@@ -1,1 +1,1378 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Check-in Chỗ Ngồi Bằng Máy Quét (Scanner)</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      font-family: Arial, "Microsoft JhengHei", "PingFang TC", sans-serif;
+      max-width: 1120px;
+      margin: 24px auto;
+      padding: 0 16px;
+      background: #f4f6f9;
+      color: #222;
+    }
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 16px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: #666;
+      text-transform: uppercase;
+    }
+    .card .num {
+      font-size: 28px;
+      font-weight: bold;
+      color: #1a73e8;
+    }
+    .scan-panel {
+      margin-bottom: 20px;
+      border-left: 6px solid #1a73e8;
+    }
+    .scan-panel.ok { border-left-color: #2e7d32; background: #f3fbf4; }
+    .scan-panel.err { border-left-color: #c62828; background: #fff5f5; }
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .camera-box {
+      margin-top: 10px;
+      display: none;
+      max-width: 380px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #d0d7de;
+      background: #000;
+    }
+    .camera-box.show {
+      display: block;
+    }
+    .list-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .filter-row input {
+      flex: none;
+      width: 220px;
+      min-width: 160px;
+      padding: 8px 11px;
+      font-size: 14px;
+    }
+    .filter-row button {
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+    input, button {
+      padding: 11px 13px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 15px;
+    }
+    input { flex: 1; min-width: 140px; background: #fff; }
+    #checkinCode {
+      font-size: 18px;
+      font-weight: bold;
+      border: 2px solid #1a73e8;
+    }
+    button {
+      background: #1a73e8;
+      color: #fff;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background: #1558b0; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    button.secondary { background: #5f6368; }
+    button.secondary:hover { background: #494c50; }
+    button.assign-btn { background: #0f766e; padding: 6px 10px; font-size: 12px; }
+    button.assign-btn:hover { background: #115e59; }
+    button.danger { background: #c62828; padding: 6px 10px; font-size: 12px; }
+    button.danger:hover { background: #a31d1d; }
+    .action-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    #msg {
+      margin-top: 10px;
+      font-size: 16px;
+      font-weight: bold;
+      min-height: 24px;
+    }
+    .latest-checkin-card {
+      display: none;
+      margin-top: 12px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      background: #e8f5e9;
+      border: 1px solid #81c784;
+      color: #1b5e20;
+    }
+    .latest-checkin-card.show {
+      display: block;
+    }
+    .latest-checkin-title {
+      font-size: 12px;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #2e7d32;
+      margin-bottom: 6px;
+    }
+    .latest-checkin-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .latest-checkin-guest {
+      font-size: 18px;
+      font-weight: bold;
+      color: #111827;
+    }
+    .latest-checkin-meta {
+      font-size: 14px;
+      color: #1f2937;
+      margin-top: 4px;
+    }
+    .latest-table-pill {
+      background: #1a73e8;
+      color: #fff;
+      font-size: 20px;
+      font-weight: bold;
+      padding: 8px 16px;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #eee;
+      text-align: left;
+      font-size: 14px;
+    }
+    th { background: #eef3fb; }
+    .badge {
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+    .booked { background: #fff3cd; color: #856404; }
+    .checked { background: #d4edda; color: #155724; }
 
+    #guestCountModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      align-items: center;
+      justify-content: center;
+      z-index: 9998;
+      padding: 20px;
+    }
+    #guestCountModal.show {
+      display: flex;
+    }
+    .guest-count-box {
+      background: #fff;
+      padding: 28px 26px;
+      border-radius: 14px;
+      max-width: 440px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+    }
+    .guest-count-box h3 {
+      margin: 0 0 10px;
+      font-size: 20px;
+      color: #1a73e8;
+    }
+    .guest-count-box p {
+      margin: 0 0 16px;
+      font-size: 16px;
+      font-weight: bold;
+    }
+    .guest-count-box input {
+      width: 100%;
+      font-size: 22px;
+      font-weight: bold;
+      text-align: center;
+      border: 2px solid #1a73e8;
+      margin-bottom: 16px;
+    }
+    .guest-count-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+    @media (max-width: 640px) {
+      body {
+        margin: 12px auto;
+        padding: 0 10px;
+      }
+      .top-bar h2 {
+        font-size: 18px;
+        margin: 0;
+      }
+      .top-bar > div {
+        width: 100%;
+      }
+      .top-bar button {
+        padding: 9px 10px;
+        font-size: 13px;
+      }
+      .form-row {
+        flex-direction: column;
+      }
+      .form-row input,
+      .form-row button {
+        width: 100%;
+        min-width: 0;
+      }
+      .filter-row {
+        width: 100%;
+      }
+      .filter-row input {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+      }
+      .latest-checkin-main {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .latest-table-pill {
+        font-size: 17px;
+        padding: 6px 12px;
+      }
+      th, td {
+        padding: 8px 8px;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <h2 id="pageTitle">🔫 Scan Check-in & Đếm Chỗ Ngồi (Máy Quét Cầm Tay)</h2>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <label id="capacityLabel" style="font-size:13px;">Tổng sức chứa (ghế):</label>
+      <input id="totalCapacityInput" type="number" min="1" style="width:90px; flex:none;" onchange="updateCapacity()" />
+      <button class="secondary" id="projectorBtn" onclick="openProjectorWindow()">Mở máy chiếu</button>
+      <button class="secondary" id="langBtn" onclick="toggleLang()">繁體中文</button>
+      <button class="secondary" id="focusBtn" onclick="focusScanner(true)">Khóa Focus Vào Ô Quét</button>
+      <button class="secondary" id="exportBtn" onclick="exportCSV()">Xuất CSV</button>
+    </div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="card scan-panel" id="scanPanel">
+    <h3 id="scanTitle" style="margin-bottom:10px;">Bắn Mã QR / Barcode Để Check-in</h3>
+    <div class="form-row">
+      <input
+        id="checkinCode"
+        autofocus
+        placeholder="Đưa mã vào máy quét (tự động nhận khi có Enter)..."
+        onkeydown="if(event.key==='Enter'){ event.preventDefault(); handleCheckin(); }"
+      />
+      <button id="checkinBtn" onclick="handleCheckin()">Check-in</button>
+      <button type="button" class="secondary" id="startCamBtn" onclick="startCameraScanner()">Bật Camera</button>
+      <button type="button" class="secondary" id="stopCamBtn" onclick="stopCameraScanner()">Tắt Camera</button>
+    </div>
+    <div id="cameraReader" class="camera-box"></div>
+    <div id="msg">Sẵn sàng nhận mã từ máy quét...</div>
+    <div id="latestCheckinBox" class="latest-checkin-card">
+      <div class="latest-checkin-title" id="latestCheckinTitle">THÔNG TIN CHECK-IN VỪA XONG</div>
+      <div class="latest-checkin-main">
+        <div>
+          <div class="latest-checkin-guest" id="latestCheckinGuest"></div>
+          <div class="latest-checkin-meta" id="latestCheckinMeta"></div>
+        </div>
+        <div class="latest-table-pill" id="latestCheckinTable"></div>
+      </div>
+    </div>
+    <small id="scanHint" style="color:#666; display:block; margin-top:6px;">
+      Mẹo: Khi đang nhập tên/số ghế ở form bên dưới, hệ thống sẽ không giật focus. Khi xong hoặc bấm ra ngoài, click vào ô quét (hoặc bấm nút <b>Khóa Focus Vào Ô Quét</b>) để sẵn sàng quét tiếp.
+    </small>
+  </div>
+
+  <div class="card" style="margin-bottom:20px;">
+    <h3 id="addTitle" style="margin-bottom:10px;">Thêm Booking & Phân Bổ Bàn</h3>
+    <div class="form-row">
+      <input id="bCompany" placeholder="Tên công ty" />
+      <input id="bName" placeholder="Người đại diện" />
+      <input id="bTable" placeholder="Bàn phân bổ (VD: B05)" />
+      <input id="bSeats" type="number" min="1" placeholder="Số chỗ đặt" />
+      <input id="bGiftInfo" placeholder="Thông tin quà (nếu có)" />
+      <button id="addBtn" onclick="addBooking()">+ Thêm Booking</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="list-header">
+      <h3 id="listTitle" style="margin:0;">Danh Sách Booking & Chỗ Ngồi</h3>
+      <div class="filter-row">
+        <input
+          id="filterCodeInput"
+          type="text"
+          placeholder="Lọc theo mã (VD: BK001)..."
+          oninput="render()"
+        />
+        <button class="secondary" id="clearFilterBtn" onclick="clearCodeFilter()">Xóa lọc</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th id="thCode">Mã</th>
+            <th id="thCompany">Công ty</th>
+            <th id="thName">Người đại diện</th>
+            <th id="thTable">Bàn</th>
+            <th id="thBooked">Ghế đặt</th>
+            <th id="thActual">Ghế thực tế</th>
+            <th id="thStatus">Trạng thái</th>
+            <th id="thAction">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="guestCountModal">
+    <div class="guest-count-box">
+      <h3 id="guestModalTitle">Nhập Số Lượng Khách Đến Thực Tế</h3>
+      <p id="guestModalInfo"></p>
+      <input
+        id="modalActualSeatsInput"
+        type="number"
+        min="1"
+        onkeydown="if(event.key==='Enter'){ event.preventDefault(); confirmActualSeats(); }"
+      />
+      <div class="guest-count-actions">
+        <button id="confirmSeatsBtn" onclick="confirmActualSeats()">Xác nhận</button>
+        <button class="secondary" id="cancelSeatsBtn" onclick="cancelActualSeats()">Hủy</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SHEET_WEB_APP_URL = (function () {
+      if (window.location && window.location.hostname && window.location.hostname.includes('script.google.com')) {
+        return window.location.origin + window.location.pathname;
+      }
+      return 'https://script.google.com/macros/s/AKfycbzCvSYDjNSxQiX-wq-7hFrzWr4M4cwff1Q95AvsxJHbgwIK_bHSkvMWiIZNvCEgQeNijg/exec';
+    })();
+
+    const STORAGE_KEY = 'bookings_scanner_v1';
+    const CAP_KEY = 'total_capacity_scanner_v1';
+    const LANG_KEY = 'lang_scanner_v1';
+    const PROJECTOR_CHANNEL = 'BroadcastChannel' in window
+      ? new BroadcastChannel('tanxuan_projector_channel')
+      : null;
+
+    const I18N = {
+      vi: {
+        langBtn: '繁體中文',
+        projectorBtn: 'Mở máy chiếu',
+        pageTitle: '🔫 Scan Check-in & Đếm Chỗ Ngồi (Máy Quét Cầm Tay)',
+        capacityLabel: 'Tổng sức chứa (ghế):',
+        focusBtn: 'Khóa Focus Vào Ô Quét',
+        exportBtn: 'Xuất CSV',
+        scanTitle: 'Bắn Mã QR / Barcode Để Check-in',
+        checkinPlaceholder: 'Đưa mã vào máy quét (tự động nhận khi có Enter)...',
+        checkinBtn: 'Check-in',
+        startCamBtn: 'Bật Camera',
+        stopCamBtn: 'Tắt Camera',
+        camStarted: 'Đã bật camera quét QR Code...',
+        camStopped: 'Đã tắt camera.',
+        camError: (err) => `Không mở được camera: ${err}`,
+        readyMsg: 'Sẵn sàng nhận mã từ máy quét...',
+        scanHint: 'Mẹo: Khi đang nhập tên/số ghế ở form bên dưới, hệ thống sẽ không giật focus. Khi xong hoặc bấm ra ngoài, click vào ô quét (hoặc bấm nút <b>Khóa Focus Vào Ô Quét</b>) để sẵn sàng quét tiếp.',
+        addTitle: 'Thêm Booking & Phân Bổ Bàn',
+        bCompanyPlaceholder: 'Tên công ty',
+        bNamePlaceholder: 'Người đại diện',
+        bTablePlaceholder: 'Bàn phân bổ (VD: B05)',
+        bSeatsPlaceholder: 'Số chỗ đặt',
+        bGiftInfoPlaceholder: 'Thông tin quà (nếu có)',
+        addBtn: '+ Thêm Booking',
+        listTitle: 'Danh Sách Booking & Chỗ Ngồi',
+        filterCodePlaceholder: 'Lọc theo mã (VD: BK001)...',
+        clearFilterBtn: 'Xóa lọc',
+        thCode: 'Mã',
+        thCompany: 'Công ty',
+        thName: 'Người đại diện',
+        thTable: 'Bàn',
+        thBooked: 'Ghế đặt',
+        thActual: 'Ghế thực tế',
+        thStatus: 'Trạng thái',
+        thAction: 'Thao tác',
+        statTotalBookings: 'Tổng Booking',
+        statCheckedIn: 'Đã Check-in',
+        statBookedSeats: 'Tổng Ghế Đã Đặt',
+        statSeatedNow: 'Ghế Đang Ngồi',
+        statAvailable: 'Ghế Còn Trống',
+        statusChecked: 'ĐÃ VÀO',
+        statusBooked: 'ĐÃ ĐẶT',
+        assignTableBtn: 'Phân bàn',
+        deleteBtn: 'Xóa',
+        promptAssignTable: (code, guest) => `Phân bổ / đổi bàn cho ${code} (${guest}):`,
+        assigningTableMsg: (code, table) => `Đang cập nhật bàn ${table || '-'} cho ${code} lên Google Sheet...`,
+        okAssignedTable: (code, table) => `Đã cập nhật bàn ${table || '-'} cho ${code} trên Google Sheet.`,
+        errAssignTableFail: (msg) => `Không cập nhật được bàn lên Google Sheet: ${msg}`,
+        confirmDelete: (code, name) => `Bạn có chắc chắn muốn xóa booking ${code} (${name}) không?`,
+        deletingMsg: (code) => `Đang xóa booking ${code} trên Google Sheet...`,
+        okDeleted: (code) => `Đã xóa booking ${code}.`,
+        errDeleteFail: (msg) => `Không xóa được trên Google Sheet: ${msg}`,
+        guestModalTitle: 'Nhập Số Lượng Khách Đến Thực Tế',
+        guestModalInfo: (code, guest) => `Mã: ${code} — ${guest}`,
+        confirmSeatsBtn: 'Xác nhận',
+        cancelSeatsBtn: 'Hủy',
+        errInvalidSeats: 'Vui lòng nhập số lượng khách thực tế lớn hơn 0.',
+        errNoCode: 'Chưa có mã nào được quét hoặc nhập.',
+        errNotFound: (code) => `Không tìm thấy mã: ${code}`,
+        errAlready: (code, name, seats) => `Mã ${code} (${name}) đã check-in trước đó (${seats} chỗ).`,
+        latestCheckinTitle: 'THÔNG TIN CHECK-IN VỪA XONG — DẪN KHÁCH TỚI BÀN',
+        latestTableBadge: (table) => `BÀN: ${table || 'CHƯA PHÂN BÀN'}`,
+        latestCheckinMeta: (code, company, seats) =>
+          `Mã: ${code} · Công ty: ${company || '-'} · Khách thực tế: ${seats} người`,
+        okCheckin: (name, table, seats) => `Check-in thành công: ${name} | Bàn ${table || '-'} | ${seats} chỗ`,
+        errCheckinSyncFail: (msg) => `Đã check-in cục bộ nhưng chưa lưu lên Google Sheet: ${msg}`,
+        errAddInvalid: 'Vui lòng nhập đủ tên công ty, người đại diện và số chỗ hợp lệ.',
+        okAdded: (code, seats, table) => `Đã thêm booking ${code} (${seats} chỗ${table ? `, bàn ${table}` : ''}).`,
+        errAddSyncFail: (msg) => `Đã thêm cục bộ nhưng chưa lưu lên Google Sheet: ${msg}`,
+        errSyncUrl: 'Chưa cấu hình SHEET_WEB_APP_URL.',
+        errSyncData: 'Dữ liệu trả về từ Google Sheet không hợp lệ.',
+        errSyncFail: (msg) => `Lỗi đồng bộ Google Sheet: ${msg}`
+      },
+      zh_Hant: {
+        langBtn: 'Tiếng Việt',
+        projectorBtn: '開啟投影畫面',
+        pageTitle: '🔫 掃描報到與座位數統計（手持掃描器）',
+        capacityLabel: '總座位數：',
+        focusBtn: '鎖定游標至掃描欄',
+        exportBtn: '匯出 CSV',
+        scanTitle: '掃描 QR Code / 條碼進行報到',
+        checkinPlaceholder: '將條碼對準掃描器（按下 Enter 自動辨識）...',
+        checkinBtn: '報到',
+        startCamBtn: '開啟相機',
+        stopCamBtn: '關閉相機',
+        camStarted: '已開啟相機掃描 QR Code...',
+        camStopped: '已關閉相機。',
+        camError: (err) => `無法開啟相機：${err}`,
+        readyMsg: '已準備好接收掃描器條碼...',
+        scanHint: '提示：在下列表單輸入姓名或座位數時不會搶走游標；完成或點選外部後，請點擊掃描欄（或按<b>鎖定游標至掃描欄</b>）繼續掃描。',
+        addTitle: '新增訂位與安排桌號',
+        bCompanyPlaceholder: '公司名稱',
+        bNamePlaceholder: '代表人姓名',
+        bTablePlaceholder: '安排桌號（例：B05）',
+        bSeatsPlaceholder: '預訂座位數',
+        bGiftInfoPlaceholder: '禮物資訊（若有）',
+        addBtn: '+ 新增訂位',
+        listTitle: '訂位與座位清單',
+        filterCodePlaceholder: '依編號篩選（例：BK001）...',
+        clearFilterBtn: '清除篩選',
+        thCode: '編號',
+        thCompany: '公司名稱',
+        thName: '代表人',
+        thTable: '桌號',
+        thBooked: '預訂座位',
+        thActual: '實際座位',
+        thStatus: '狀態',
+        thAction: '操作',
+        statTotalBookings: '總訂位數',
+        statCheckedIn: '已報到',
+        statBookedSeats: '已訂總座位',
+        statSeatedNow: '目前入座數',
+        statAvailable: '剩餘空位',
+        statusChecked: '已報到',
+        statusBooked: '已訂位',
+        assignTableBtn: '排桌',
+        deleteBtn: '刪除',
+        promptAssignTable: (code, guest) => `為 ${code}（${guest}）安排或變更桌號：`,
+        assigningTableMsg: (code, table) => `正在將 ${code} 的桌號（${table || '-'}）更新至 Google Sheet...`,
+        okAssignedTable: (code, table) => `已將 ${code} 的桌號（${table || '-'}）更新至 Google Sheet。`,
+        errAssignTableFail: (msg) => `無法更新桌號至 Google Sheet：${msg}`,
+        confirmDelete: (code, name) => `確定要刪除訂位 ${code}（${name}）嗎？`,
+        deletingMsg: (code) => `正在從 Google Sheet 刪除訂位 ${code}...`,
+        okDeleted: (code) => `已刪除訂位 ${code}。`,
+        errDeleteFail: (msg) => `無法從 Google Sheet 刪除：${msg}`,
+        guestModalTitle: '請輸入實際到場人數',
+        guestModalInfo: (code, guest) => `編號：${code} — ${guest}`,
+        confirmSeatsBtn: '確認',
+        cancelSeatsBtn: '取消',
+        errInvalidSeats: '請輸入大於 0 的實際到場人數。',
+        errNoCode: '尚未掃描或輸入任何編號。',
+        errNotFound: (code) => `找不到訂位編號：${code}`,
+        errAlready: (code, name, seats) => `編號 ${code}（${name}）先前已完成報到（${seats} 席）。`,
+        latestCheckinTitle: '最新報到資訊 — 請引導賓客前往桌號',
+        latestTableBadge: (table) => `桌號：${table || '尚未排桌'}`,
+        latestCheckinMeta: (code, company, seats) =>
+          `編號：${code} · 公司：${company || '-'} · 實到人數：${seats} 位`,
+        okCheckin: (name, table, seats) => `報到成功：${name} | 桌號 ${table || '-'} | ${seats} 席`,
+        errCheckinSyncFail: (msg) => `已於本機報到，但同步 Google Sheet 失敗：${msg}`,
+        errAddInvalid: '請完整填寫公司名稱、代表人與有效座位數。',
+        okAdded: (code, seats, table) => `已新增訂位 ${code}（${seats} 席${table ? `，桌號 ${table}` : ''}）。`,
+        errAddSyncFail: (msg) => `已於本機新增，但同步 Google Sheet 失敗：${msg}`,
+        errSyncUrl: '尚未設定 SHEET_WEB_APP_URL。',
+        errSyncData: 'Google Sheet 回傳的資料格式不正確。',
+        errSyncFail: (msg) => `同步 Google Sheet 失敗：${msg}`
+      }
+    };
+
+    const defaultBookings = [];
+
+    function normalizeBookingItem_(raw) {
+      const code = String((raw && raw.code) || '').trim().toUpperCase();
+      const rawCompany = String((raw && raw.company) || '').trim();
+      const rawName = String((raw && raw.name) || '').trim();
+      let company = rawCompany;
+      let name = rawName;
+
+      if (!company && rawName.includes(' - ')) {
+        const parts = rawName.split(' - ');
+        company = parts[0].trim();
+        name = parts.slice(1).join(' - ').trim();
+      } else if (!company) {
+        company = name || code;
+      }
+      if (!name) {
+        name = company || code;
+      }
+
+      const giftInfo = String((raw && (raw.giftInfo || raw.giftinfo)) || '').trim();
+      const rawHasGift = String((raw && raw.hasGift) || '').trim().toUpperCase();
+      const hasGift = Boolean(giftInfo) || rawHasGift === 'CÓ' || rawHasGift === 'YES' || rawHasGift === 'TRUE' || raw.hasGift === true;
+
+      return {
+        code,
+        company,
+        name,
+        table: String((raw && raw.table) || '').trim().toUpperCase(),
+        bookedSeats: Number((raw && raw.bookedSeats) || 0) || 1,
+        actualSeats: Number((raw && raw.actualSeats) || 0) || 0,
+        hasGift,
+        giftInfo: hasGift ? giftInfo : '',
+        status: raw && raw.status === 'CHECKED_IN' ? 'CHECKED_IN' : 'BOOKED',
+        _fromSheet: Boolean(raw && raw._fromSheet)
+      };
+    }
+
+    function generateNextBookingCode_() {
+      let maxSeq = 0;
+      for (const b of bookings) {
+        const match = /^BK(\d+)$/i.exec(String(b.code || '').trim());
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (num > maxSeq) maxSeq = num;
+        }
+      }
+      return 'BK' + String(maxSeq + 1).padStart(3, '0');
+    }
+
+    let bookings = (JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultBookings).map(normalizeBookingItem_);
+    let totalCapacity = Number(localStorage.getItem(CAP_KEY)) || 80;
+    let currentLang = localStorage.getItem(LANG_KEY) === 'zh_Hant' ? 'zh_Hant' : 'vi';
+    let lastCheckedInItem = null;
+    let pendingCheckinCode = null;
+    let isSyncingSheet = false;
+    let lastSheetSignature = '';
+
+    let html5QrCode = null;
+    let isCameraRunning = false;
+    let lastCamCode = '';
+    let lastCamTime = 0;
+
+    document.getElementById('totalCapacityInput').value = totalCapacity;
+
+    function getGuestDisplayLabel_(item) {
+      if (!item) return '';
+      if (item.company && item.name && item.company !== item.name) {
+        return `${item.company} (${item.name})`;
+      }
+      return item.company || item.name || item.code;
+    }
+
+    function sendToProjector(payload) {
+      if (PROJECTOR_CHANNEL) {
+        PROJECTOR_CHANNEL.postMessage(payload);
+      }
+      localStorage.setItem('tanxuan_projector_event', JSON.stringify({ ...payload, ts: Date.now() }));
+    }
+
+    function openProjectorWindow() {
+      window.open('projector.html', 'TanXuanProjector', 'width=1280,height=720');
+      sendToProjector({ type: 'LANG', lang: currentLang });
+      focusScanner();
+    }
+
+    function t() {
+      return I18N[currentLang];
+    }
+
+    function applyLanguageUI() {
+      const lang = t();
+      document.documentElement.lang = currentLang === 'zh_Hant' ? 'zh-Hant' : 'vi';
+      document.getElementById('langBtn').textContent = lang.langBtn;
+      document.getElementById('projectorBtn').textContent = lang.projectorBtn;
+      document.getElementById('pageTitle').textContent = lang.pageTitle;
+      document.getElementById('capacityLabel').textContent = lang.capacityLabel;
+      document.getElementById('focusBtn').textContent = lang.focusBtn;
+      document.getElementById('exportBtn').textContent = lang.exportBtn;
+      document.getElementById('scanTitle').textContent = lang.scanTitle;
+      document.getElementById('checkinCode').placeholder = lang.checkinPlaceholder;
+      document.getElementById('checkinBtn').textContent = lang.checkinBtn;
+      document.getElementById('startCamBtn').textContent = lang.startCamBtn;
+      document.getElementById('stopCamBtn').textContent = lang.stopCamBtn;
+      document.getElementById('scanHint').innerHTML = lang.scanHint;
+      document.getElementById('addTitle').textContent = lang.addTitle;
+      document.getElementById('bCompany').placeholder = lang.bCompanyPlaceholder;
+      document.getElementById('bName').placeholder = lang.bNamePlaceholder;
+      document.getElementById('bTable').placeholder = lang.bTablePlaceholder;
+      document.getElementById('bSeats').placeholder = lang.bSeatsPlaceholder;
+      document.getElementById('bGiftInfo').placeholder = lang.bGiftInfoPlaceholder;
+      document.getElementById('addBtn').textContent = lang.addBtn;
+      document.getElementById('listTitle').textContent = lang.listTitle;
+      document.getElementById('filterCodeInput').placeholder = lang.filterCodePlaceholder;
+      document.getElementById('clearFilterBtn').textContent = lang.clearFilterBtn;
+      document.getElementById('thCode').textContent = lang.thCode;
+      document.getElementById('thCompany').textContent = lang.thCompany;
+      document.getElementById('thName').textContent = lang.thName;
+      document.getElementById('thTable').textContent = lang.thTable;
+      document.getElementById('thBooked').textContent = lang.thBooked;
+      document.getElementById('thActual').textContent = lang.thActual;
+      document.getElementById('thStatus').textContent = lang.thStatus;
+      document.getElementById('thAction').textContent = lang.thAction;
+      document.getElementById('guestModalTitle').textContent = lang.guestModalTitle;
+      document.getElementById('confirmSeatsBtn').textContent = lang.confirmSeatsBtn;
+      document.getElementById('cancelSeatsBtn').textContent = lang.cancelSeatsBtn;
+      renderLatestCheckin_();
+
+      if (pendingCheckinCode) {
+        const pendingItem = bookings.find(b => b.code === pendingCheckinCode);
+        if (pendingItem) {
+          document.getElementById('guestModalInfo').textContent =
+            lang.guestModalInfo(pendingItem.code, getGuestDisplayLabel_(pendingItem));
+        }
+      }
+    }
+
+    function buildBookingSignature_(list) {
+      return JSON.stringify(
+        (list || []).map(b => [
+          b.code,
+          b.company,
+          b.name,
+          b.table,
+          Number(b.bookedSeats || 0),
+          Number(b.actualSeats || 0),
+          b.giftInfo || '',
+          b.status
+        ])
+      );
+    }
+
+    function isUserTyping_() {
+      const active = document.activeElement;
+      if (!active) return false;
+      if (document.getElementById('guestCountModal')?.classList.contains('show')) return true;
+      return active.id !== 'checkinCode' && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName);
+    }
+
+    function callSheetJsonp_(params = {}) {
+      return new Promise((resolve, reject) => {
+        if (!SHEET_WEB_APP_URL || SHEET_WEB_APP_URL.startsWith('DÁN_LINK')) {
+          reject(new Error(t().errSyncUrl));
+          return;
+        }
+        const cbName = '__gsSyncCb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+        const script = document.createElement('script');
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('Hết thời gian chờ Google Sheet phản hồi.'));
+        }, 8000);
+
+        function cleanup() {
+          clearTimeout(timer);
+          if (script.parentNode) script.parentNode.removeChild(script);
+          try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+        }
+
+        window[cbName] = function (res) {
+          cleanup();
+          resolve(res);
+        };
+
+        script.onerror = function () {
+          cleanup();
+          reject(new Error('Không gọi được Google Apps Script.'));
+        };
+
+        const query = new URLSearchParams({
+          ...params,
+          callback: cbName,
+          _t: String(Date.now())
+        });
+        const sep = SHEET_WEB_APP_URL.includes('?') ? '&' : '?';
+        script.src = `${SHEET_WEB_APP_URL}${sep}${query.toString()}`;
+        document.body.appendChild(script);
+      });
+    }
+
+    let pendingWriteSyncTimer_ = null;
+    let writeSyncCooldownUntil_ = 0;
+
+    function schedulePostWriteSync_(delayMs = 1200) {
+      writeSyncCooldownUntil_ = Date.now() + delayMs + 1500;
+      if (pendingWriteSyncTimer_) clearTimeout(pendingWriteSyncTimer_);
+      pendingWriteSyncTimer_ = setTimeout(() => {
+        pendingWriteSyncTimer_ = null;
+        syncFromSheet({ silent: true, force: true });
+      }, delayMs);
+    }
+
+    function callSheetPost_(action, payload = {}) {
+      return new Promise((resolve, reject) => {
+        if (!SHEET_WEB_APP_URL || SHEET_WEB_APP_URL.startsWith('DÁN_LINK')) {
+          reject(new Error(t().errSyncUrl));
+          return;
+        }
+        const body = JSON.stringify({ action, ...payload });
+        fetch(SHEET_WEB_APP_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body
+        })
+          .then(() => {
+            schedulePostWriteSync_(1200);
+            resolve({ ok: true, queued: true });
+          })
+          .catch((err) => {
+            reject(new Error((err && err.message) || 'Không gửi được POST tới Google Apps Script.'));
+          });
+      });
+    }
+
+    function callBackend_(action, payload = {}) {
+      if (window.google && google.script && google.script.run) {
+        return new Promise((resolve, reject) => {
+          const onFail = (err) => reject(new Error((err && err.message) || String(err)));
+          if (action === 'list') {
+            google.script.run
+              .withSuccessHandler((rows) => resolve({ ok: true, bookings: Array.isArray(rows) ? rows : [] }))
+              .withFailureHandler(onFail)
+              .getBookingsList();
+            return;
+          }
+          if (action === 'create') {
+            google.script.run
+              .withSuccessHandler(resolve)
+              .withFailureHandler(onFail)
+              .submitBookingForm(payload);
+            return;
+          }
+          if (action === 'assign_table') {
+            google.script.run
+              .withSuccessHandler((res) => resolve(res || { ok: true }))
+              .withFailureHandler(onFail)
+              .assignTableRecord_(payload.code, payload.table);
+            return;
+          }
+          if (action === 'checkin') {
+            google.script.run
+              .withSuccessHandler((res) => resolve(res || { ok: true }))
+              .withFailureHandler(onFail)
+              .checkinRecord_(payload.code, payload.actualSeats);
+            return;
+          }
+          if (action === 'delete') {
+            google.script.run
+              .withSuccessHandler((res) => resolve(res || { ok: true }))
+              .withFailureHandler(onFail)
+              .deleteBookingRecord_(payload.code);
+            return;
+          }
+        });
+      }
+      if (action === 'list') {
+        return callSheetJsonp_({ action, ...payload });
+      }
+      return callSheetPost_(action, payload);
+    }
+
+    async function syncFromSheet(options = {}) {
+      const { silent = false, force = false } = options;
+      const lang = t();
+
+      if (isSyncingSheet) return;
+      if (!force && silent && Date.now() < writeSyncCooldownUntil_) return;
+      isSyncingSheet = true;
+
+      try {
+        const data = await callBackend_('list');
+
+        if (!data || !data.ok || !Array.isArray(data.bookings)) {
+          throw new Error(lang.errSyncData);
+        }
+
+        const localMap = new Map(bookings.map(b => [String(b.code).trim().toUpperCase(), b]));
+        const sheetCodes = new Set();
+        const merged = [];
+
+        for (const row of data.bookings) {
+          const code = String(row.code || '').trim().toUpperCase();
+          if (!code) continue;
+          sheetCodes.add(code);
+
+          const parsed = normalizeBookingItem_({
+            code,
+            company: row.company,
+            name: row.name,
+            table: row.table,
+            bookedSeats: row.bookedSeats,
+            actualSeats: row.actualSeats,
+            hasGift: row.hasGift,
+            giftInfo: row.giftInfo || row.giftinfo || '',
+            status: row.status,
+            _fromSheet: true
+          });
+
+          const prev = localMap.get(code);
+          if (!prev) {
+            merged.push({
+              ...parsed,
+              table: parsed.table || '',
+              _fromSheet: true
+            });
+          } else {
+            const sheetStatus = parsed.status;
+            const sheetActual = Number(row.actualSeats || 0);
+            merged.push({
+              ...prev,
+              code,
+              company: String(row.company || '').trim() || prev.company || parsed.company,
+              name: String(row.name || '').trim() || prev.name || parsed.name,
+              table: parsed.table !== undefined ? parsed.table : (prev.table || ''),
+              bookedSeats: parsed.bookedSeats,
+              actualSeats: sheetStatus === 'CHECKED_IN'
+                ? (sheetActual || prev.actualSeats || parsed.bookedSeats)
+                : 0,
+              hasGift: parsed.hasGift,
+              giftInfo: parsed.giftInfo,
+              status: sheetStatus,
+              _fromSheet: true
+            });
+          }
+        }
+
+        for (const prev of bookings) {
+          const code = String(prev.code).trim().toUpperCase();
+          if (!sheetCodes.has(code) && !prev._fromSheet) {
+            merged.push(prev);
+          }
+        }
+
+        const nextSig = buildBookingSignature_(merged);
+        if (nextSig !== lastSheetSignature || !silent) {
+          bookings = merged;
+          lastSheetSignature = nextSig;
+          save();
+          render();
+        }
+      } catch (err) {
+        if (!silent) {
+          showStatus(lang.errSyncFail(err.message || err), false);
+        }
+      } finally {
+        isSyncingSheet = false;
+      }
+    }
+
+    function toggleLang() {
+      currentLang = currentLang === 'vi' ? 'zh_Hant' : 'vi';
+      localStorage.setItem(LANG_KEY, currentLang);
+      applyLanguageUI();
+      render();
+      sendToProjector({ type: 'LANG', lang: currentLang });
+      focusScanner();
+    }
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(bookings));
+      localStorage.setItem(CAP_KEY, String(totalCapacity));
+    }
+
+    function focusScanner(force = false) {
+      if (!force && isUserTyping_()) return;
+      const input = document.getElementById('checkinCode');
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    }
+
+    function showStatus(text, ok = true) {
+      const panel = document.getElementById('scanPanel');
+      const msg = document.getElementById('msg');
+      panel.classList.remove('ok', 'err');
+      panel.classList.add(ok ? 'ok' : 'err');
+      msg.style.color = ok ? '#1b5e20' : '#b71c1c';
+      msg.textContent = text;
+    }
+
+    function renderLatestCheckin_() {
+      const box = document.getElementById('latestCheckinBox');
+      if (!box) return;
+      if (!lastCheckedInItem) {
+        box.classList.remove('show');
+        return;
+      }
+      const lang = t();
+      const guestLabel = getGuestDisplayLabel_(lastCheckedInItem);
+      const giftText = lastCheckedInItem.giftInfo ? ` · Quà: ${lastCheckedInItem.giftInfo}` : '';
+      document.getElementById('latestCheckinTitle').textContent = lang.latestCheckinTitle;
+      document.getElementById('latestCheckinGuest').textContent = guestLabel;
+      document.getElementById('latestCheckinMeta').textContent =
+        lang.latestCheckinMeta(lastCheckedInItem.code, lastCheckedInItem.company, lastCheckedInItem.actualSeats) + giftText;
+      document.getElementById('latestCheckinTable').textContent = lang.latestTableBadge(lastCheckedInItem.table);
+      box.classList.add('show');
+    }
+
+    function updateCapacity() {
+      const val = Number(document.getElementById('totalCapacityInput').value);
+      if (val > 0) {
+        totalCapacity = val;
+        save();
+        render();
+      }
+    }
+
+    function clearCodeFilter() {
+      const input = document.getElementById('filterCodeInput');
+      if (input) input.value = '';
+      render();
+      focusScanner();
+    }
+
+    function openGuestCountModal(item) {
+      pendingCheckinCode = item.code;
+      document.getElementById('guestModalInfo').textContent =
+        t().guestModalInfo(item.code, getGuestDisplayLabel_(item));
+      const input = document.getElementById('modalActualSeatsInput');
+      input.value = item.bookedSeats > 0 ? item.bookedSeats : 1;
+      document.getElementById('guestCountModal').classList.add('show');
+      setTimeout(() => {
+        input.focus();
+        input.select();
+      }, 30);
+    }
+
+    function closeGuestCountModal() {
+      pendingCheckinCode = null;
+      document.getElementById('guestCountModal').classList.remove('show');
+    }
+
+    function cancelActualSeats() {
+      closeGuestCountModal();
+      focusScanner(true);
+    }
+
+    async function confirmActualSeats() {
+      const lang = t();
+      const code = pendingCheckinCode;
+      const input = document.getElementById('modalActualSeatsInput');
+      const actualSeats = Number(input.value);
+
+      if (!code) {
+        closeGuestCountModal();
+        return;
+      }
+      if (!actualSeats || actualSeats <= 0) {
+        showStatus(lang.errInvalidSeats, false);
+        input.focus();
+        return;
+      }
+
+      const item = bookings.find(b => b.code === code);
+      if (!item) {
+        closeGuestCountModal();
+        showStatus(lang.errNotFound(code), false);
+        focusScanner(true);
+        return;
+      }
+
+      closeGuestCountModal();
+
+      item.status = 'CHECKED_IN';
+      item.actualSeats = actualSeats;
+      lastCheckedInItem = { ...item };
+      save();
+      render();
+      renderLatestCheckin_();
+
+      const guestLabel = getGuestDisplayLabel_(item);
+      showStatus(lang.okCheckin(guestLabel, item.table, actualSeats), true);
+
+      sendToProjector({
+        type: 'CHECKIN',
+        booking: { ...item }
+      });
+
+      try {
+        const res = await callBackend_('checkin', { code: item.code, actualSeats });
+        if (!res || !res.ok) {
+          showStatus(lang.errCheckinSyncFail((res && res.error) || 'Lỗi không xác định'), false);
+        } else {
+          lastSheetSignature = buildBookingSignature_(bookings);
+        }
+      } catch (err) {
+        showStatus(lang.errCheckinSyncFail(err.message || err), false);
+      }
+
+      document.getElementById('checkinCode').value = '';
+      focusScanner(true);
+    }
+
+    function handleCheckin(scannedCode = null) {
+      const lang = t();
+      const input = document.getElementById('checkinCode');
+      const rawCode = scannedCode !== null ? scannedCode : input.value;
+      const code = rawCode.trim().toUpperCase();
+
+      if (!code) {
+        showStatus(lang.errNoCode, false);
+        focusScanner(true);
+        return;
+      }
+
+      const item = bookings.find(b => b.code.toUpperCase() === code);
+      if (!item) {
+        showStatus(lang.errNotFound(code), false);
+        input.select();
+        return;
+      }
+
+      const guestLabel = getGuestDisplayLabel_(item);
+      if (item.status === 'CHECKED_IN') {
+        showStatus(lang.errAlready(item.code, guestLabel, item.actualSeats), false);
+        input.select();
+        return;
+      }
+
+      openGuestCountModal(item);
+    }
+
+    async function addBooking() {
+      const lang = t();
+      const companyInput = document.getElementById('bCompany');
+      const nameInput = document.getElementById('bName');
+      const tableInput = document.getElementById('bTable');
+      const seatsInput = document.getElementById('bSeats');
+      const giftInput = document.getElementById('bGiftInfo');
+
+      const company = companyInput.value.trim();
+      const name = nameInput.value.trim();
+      const table = tableInput.value.trim().toUpperCase();
+      const bookedSeats = Number(seatsInput.value);
+      const giftInfo = giftInput.value.trim();
+      const hasGift = giftInfo ? 'Có' : 'Không';
+
+      if (!company || !name || !bookedSeats || bookedSeats <= 0) {
+        showStatus(lang.errAddInvalid, false);
+        return;
+      }
+
+      const code = generateNextBookingCode_();
+      const newItem = normalizeBookingItem_({
+        code,
+        company,
+        name,
+        table,
+        bookedSeats,
+        actualSeats: 0,
+        hasGift,
+        giftInfo,
+        status: 'BOOKED',
+        _fromSheet: false
+      });
+
+      bookings.push(newItem);
+      save();
+      render();
+
+      companyInput.value = '';
+      nameInput.value = '';
+      tableInput.value = '';
+      seatsInput.value = '';
+      giftInput.value = '';
+
+      showStatus(lang.okAdded(code, bookedSeats, table), true);
+
+      try {
+        const res = await callBackend_('create', {
+          code,
+          company,
+          name,
+          bookedSeats,
+          hasGift,
+          giftInfo,
+          table,
+          actualSeats: 0,
+          status: 'BOOKED'
+        });
+        if (!res || !res.ok) {
+          showStatus(lang.errAddSyncFail((res && res.error) || 'Lỗi không xác định'), false);
+        } else {
+          newItem._fromSheet = true;
+          save();
+          lastSheetSignature = buildBookingSignature_(bookings);
+        }
+      } catch (err) {
+        showStatus(lang.errAddSyncFail(err.message || err), false);
+      }
+
+      focusScanner();
+    }
+
+    async function assignTable(code) {
+      const lang = t();
+      const item = bookings.find(b => b.code === code);
+      if (!item) return;
+
+      const input = prompt(lang.promptAssignTable(item.code, getGuestDisplayLabel_(item)), item.table || '');
+      if (input === null) {
+        focusScanner();
+        return;
+      }
+
+      const cleanTable = input.trim().toUpperCase();
+      item.table = cleanTable;
+      if (lastCheckedInItem && lastCheckedInItem.code === item.code) {
+        lastCheckedInItem.table = cleanTable;
+        renderLatestCheckin_();
+      }
+      save();
+      render();
+      showStatus(lang.assigningTableMsg(item.code, cleanTable), true);
+
+      try {
+        const res = await callBackend_('assign_table', { code: item.code, table: cleanTable });
+        if (!res || !res.ok) {
+          showStatus(lang.errAssignTableFail((res && res.error) || 'Lỗi không xác định'), false);
+        } else {
+          lastSheetSignature = buildBookingSignature_(bookings);
+          showStatus(lang.okAssignedTable(item.code, cleanTable), true);
+        }
+      } catch (err) {
+        showStatus(lang.errAssignTableFail(err.message || err), false);
+      }
+
+      focusScanner();
+    }
+
+    async function deleteBooking(code) {
+      const lang = t();
+      const idx = bookings.findIndex(b => b.code === code);
+      if (idx === -1) return;
+
+      const item = bookings[idx];
+      if (!confirm(lang.confirmDelete(item.code, getGuestDisplayLabel_(item)))) {
+        focusScanner();
+        return;
+      }
+
+      bookings.splice(idx, 1);
+      if (lastCheckedInItem && lastCheckedInItem.code === code) {
+        lastCheckedInItem = null;
+        renderLatestCheckin_();
+      }
+      save();
+      render();
+      showStatus(lang.deletingMsg(code), true);
+
+      try {
+        const res = await callBackend_('delete', { code });
+        if (!res || !res.ok) {
+          showStatus(lang.errDeleteFail((res && res.error) || 'Lỗi không xác định'), false);
+        } else {
+          lastSheetSignature = buildBookingSignature_(bookings);
+          showStatus(lang.okDeleted(code), true);
+        }
+      } catch (err) {
+        showStatus(lang.errDeleteFail(err.message || err), false);
+      }
+
+      focusScanner();
+    }
+
+    function render() {
+      const lang = t();
+      const totalBookings = bookings.length;
+      const checkedInCount = bookings.filter(b => b.status === 'CHECKED_IN').length;
+      const totalBookedSeats = bookings.reduce((sum, b) => sum + Number(b.bookedSeats || 0), 0);
+      const seatedSeats = bookings
+        .filter(b => b.status === 'CHECKED_IN')
+        .reduce((sum, b) => sum + Number(b.actualSeats || 0), 0);
+      const availableSeats = totalCapacity - seatedSeats;
+
+      document.getElementById('stats').innerHTML = `
+        <div class="card"><h3>${lang.statTotalBookings}</h3><div class="num">${totalBookings}</div></div>
+        <div class="card"><h3>${lang.statCheckedIn}</h3><div class="num">${checkedInCount}/${totalBookings}</div></div>
+        <div class="card"><h3>${lang.statBookedSeats}</h3><div class="num">${totalBookedSeats}</div></div>
+        <div class="card"><h3>${lang.statSeatedNow}</h3><div class="num">${seatedSeats}</div></div>
+        <div class="card"><h3>${lang.statAvailable}</h3><div class="num" style="color:${availableSeats < 0 ? '#c62828' : '#2e7d32'}">${availableSeats}</div></div>
+      `;
+
+      const codeFilter = (document.getElementById('filterCodeInput')?.value || '').trim().toUpperCase();
+      const filteredBookings = codeFilter
+        ? bookings.filter(b => String(b.code || '').toUpperCase().includes(codeFilter))
+        : bookings;
+
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = filteredBookings.map(b => `
+        <tr>
+          <td><b>${b.code}</b></td>
+          <td>${b.company || '-'}</td>
+          <td>${b.name}</td>
+          <td>${b.table || '-'}</td>
+          <td>${b.bookedSeats}</td>
+          <td>${b.status === 'CHECKED_IN' ? b.actualSeats : 0}</td>
+          <td>
+            <span class="badge ${b.status === 'CHECKED_IN' ? 'checked' : 'booked'}">
+              ${b.status === 'CHECKED_IN' ? lang.statusChecked : lang.statusBooked}
+            </span>
+          </td>
+          <td>
+            <div class="action-group">
+              <button type="button" class="assign-btn" onclick="assignTable('${b.code}')">${lang.assignTableBtn}</button>
+              <button type="button" class="danger" onclick="deleteBooking('${b.code}')">${lang.deleteBtn}</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function exportCSV() {
+      const rows = [
+        ['Code', 'Company', 'Name', 'Table', 'BookedSeats', 'ActualSeats', 'GiftInfo', 'Status'],
+        ...bookings.map(b => [b.code, b.company, b.name, b.table, b.bookedSeats, b.actualSeats, b.giftInfo || '', b.status])
+      ];
+      const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'checkin_chongoi.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      focusScanner();
+    }
+
+    async function startCameraScanner() {
+      const lang = t();
+      if (isCameraRunning) return;
+      if (typeof Html5Qrcode === 'undefined') {
+        showStatus(lang.camError('Thiếu thư viện html5-qrcode'), false);
+        return;
+      }
+
+      const box = document.getElementById('cameraReader');
+      box.classList.add('show');
+
+      try {
+        if (!html5QrCode) {
+          html5QrCode = new Html5Qrcode('cameraReader');
+        }
+        await html5QrCode.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => {
+            const cleanCode = String(decodedText || '').trim().toUpperCase();
+            const now = Date.now();
+            if (!cleanCode) return;
+            if (cleanCode === lastCamCode && now - lastCamTime < 2000) return;
+            lastCamCode = cleanCode;
+            lastCamTime = now;
+
+            document.getElementById('checkinCode').value = cleanCode;
+            handleCheckin(cleanCode);
+          },
+          () => {}
+        );
+        isCameraRunning = true;
+        showStatus(lang.camStarted, true);
+      } catch (err) {
+        box.classList.remove('show');
+        showStatus(lang.camError(err && err.message ? err.message : err), false);
+      }
+    }
+
+    async function stopCameraScanner() {
+      const lang = t();
+      const box = document.getElementById('cameraReader');
+      if (html5QrCode && isCameraRunning) {
+        try {
+          await html5QrCode.stop();
+          await html5QrCode.clear();
+        } catch (_) {}
+      }
+      isCameraRunning = false;
+      box.classList.remove('show');
+      showStatus(lang.camStopped, true);
+      focusScanner();
+    }
+
+    applyLanguageUI();
+    render();
+    syncFromSheet({ silent: false });
+    setInterval(() => syncFromSheet({ silent: true }), 4000);
+    focusScanner();
+  </script>
+</body>
+</html>
