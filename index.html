@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Check-in Chỗ Ngồi Bằng Máy Quét (Scanner)</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
@@ -62,19 +62,12 @@
       margin-top: 10px;
       display: none;
       max-width: 380px;
-      border-radius: 10px;
+      border-radius: 8px;
       overflow: hidden;
       border: 1px solid #d0d7de;
       background: #000;
     }
     .camera-box.show {
-      display: block;
-    }
-    #cameraReader video {
-      width: 100% !important;
-      height: auto !important;
-      max-height: 290px;
-      object-fit: cover;
       display: block;
     }
     .list-header {
@@ -256,51 +249,22 @@
     }
     @media (max-width: 640px) {
       body {
-        margin: 10px auto 28px;
-        padding: 10px 10px calc(24px + env(safe-area-inset-bottom));
+        margin: 12px auto;
+        padding: 0 10px;
       }
       .top-bar h2 {
         font-size: 18px;
         margin: 0;
-        line-height: 1.3;
       }
       .top-bar > div {
         width: 100%;
-      }
-      .top-bar button,
-      button,
-      input {
-        min-height: 44px;
-        touch-action: manipulation;
       }
       .top-bar button {
         padding: 9px 10px;
         font-size: 13px;
       }
-      .stats {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
-        margin-bottom: 14px;
-      }
-      .card {
-        padding: 12px;
-        border-radius: 10px;
-      }
-      .card .num {
-        font-size: 22px;
-      }
-      input {
-        font-size: 16px;
-      }
-      #checkinCode {
-        font-size: 17px;
-      }
-      .camera-box {
-        max-width: 100%;
-      }
       .form-row {
         flex-direction: column;
-        gap: 10px;
       }
       .form-row input,
       .form-row button {
@@ -328,15 +292,6 @@
         font-size: 13px;
         white-space: nowrap;
       }
-      .guest-count-box {
-        padding: 20px 16px;
-      }
-      .guest-count-actions {
-        flex-direction: column;
-      }
-      .guest-count-actions button {
-        width: 100%;
-      }
     }
   </style>
 </head>
@@ -360,6 +315,7 @@
     <div class="form-row">
       <input
         id="checkinCode"
+        autofocus
         placeholder="Đưa mã vào máy quét (tự động nhận khi có Enter)..."
         onkeydown="if(event.key==='Enter'){ event.preventDefault(); handleCheckin(); }"
       />
@@ -389,6 +345,7 @@
     <div class="form-row">
       <input id="bCompany" placeholder="Tên công ty" />
       <input id="bName" placeholder="Người đại diện" />
+      <input id="bEmail" type="email" placeholder="Email nhận QR (tùy chọn)" />
       <input id="bTable" placeholder="Bàn phân bổ (VD: B05)" />
       <input id="bSeats" type="number" min="1" placeholder="Số chỗ đặt" />
       <input id="bGiftInfo" placeholder="Thông tin quà (nếu có)" />
@@ -419,6 +376,7 @@
             <th id="thTable">Bàn</th>
             <th id="thBooked">Ghế đặt</th>
             <th id="thActual">Ghế thực tế</th>
+            <th id="thGift">Quà</th>
             <th id="thStatus">Trạng thái</th>
             <th id="thAction">Thao tác</th>
           </tr>
@@ -450,10 +408,10 @@
       if (window.location && window.location.hostname && window.location.hostname.includes('script.google.com')) {
         return window.location.origin + window.location.pathname;
       }
-      return 'https://script.google.com/macros/s/AKfycbzCvSYDjNSxQiX-wq-7hFrzWr4M4cwff1Q95AvsxJHbgwIK_bHSkvMWiIZNvCEgQeNijg/exec';
+      return '';
     })();
 
-    const STORAGE_KEY = 'bookings_scanner_v1';
+    const STORAGE_KEY = 'bookings_scanner_v2';
     const CAP_KEY = 'total_capacity_scanner_v1';
     const LANG_KEY = 'lang_scanner_v1';
     const PROJECTOR_CHANNEL = 'BroadcastChannel' in window
@@ -481,6 +439,7 @@
         addTitle: 'Thêm Booking & Phân Bổ Bàn',
         bCompanyPlaceholder: 'Tên công ty',
         bNamePlaceholder: 'Người đại diện',
+        bEmailPlaceholder: 'Email nhận QR (tùy chọn)',
         bTablePlaceholder: 'Bàn phân bổ (VD: B05)',
         bSeatsPlaceholder: 'Số chỗ đặt',
         bGiftInfoPlaceholder: 'Thông tin quà (nếu có)',
@@ -494,6 +453,7 @@
         thTable: 'Bàn',
         thBooked: 'Ghế đặt',
         thActual: 'Ghế thực tế',
+        thGift: 'Quà',
         thStatus: 'Trạng thái',
         thAction: 'Thao tác',
         statTotalBookings: 'Tổng Booking',
@@ -554,6 +514,7 @@
         addTitle: '新增訂位與安排桌號',
         bCompanyPlaceholder: '公司名稱',
         bNamePlaceholder: '代表人姓名',
+        bEmailPlaceholder: '接收 QR 信箱（選填）',
         bTablePlaceholder: '安排桌號（例：B05）',
         bSeatsPlaceholder: '預訂座位數',
         bGiftInfoPlaceholder: '禮物資訊（若有）',
@@ -567,6 +528,7 @@
         thTable: '桌號',
         thBooked: '預訂座位',
         thActual: '實際座位',
+        thGift: '禮物',
         thStatus: '狀態',
         thAction: '操作',
         statTotalBookings: '總訂位數',
@@ -609,40 +571,38 @@
       }
     };
 
-    const defaultBookings = [];
+    function escapeHtml_(v) {
+      return String(v == null ? '' : v)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
     function normalizeBookingItem_(raw) {
       const code = String((raw && raw.code) || '').trim().toUpperCase();
-      const rawCompany = String((raw && raw.company) || '').trim();
-      const rawName = String((raw && raw.name) || '').trim();
-      let company = rawCompany;
-      let name = rawName;
-
-      if (!company && rawName.includes(' - ')) {
-        const parts = rawName.split(' - ');
-        company = parts[0].trim();
-        name = parts.slice(1).join(' - ').trim();
-      } else if (!company) {
-        company = name || code;
-      }
-      if (!name) {
-        name = company || code;
-      }
-
+      const company = String((raw && raw.company) || '').trim() || '-';
+      const name = String((raw && raw.name) || '').trim() || code;
       const giftInfo = String((raw && (raw.giftInfo || raw.giftinfo)) || '').trim();
       const rawHasGift = String((raw && raw.hasGift) || '').trim().toUpperCase();
       const hasGift = Boolean(giftInfo) || rawHasGift === 'CÓ' || rawHasGift === 'YES' || rawHasGift === 'TRUE' || raw.hasGift === true;
+      const status = String((raw && raw.status) || 'BOOKED').trim().toUpperCase() === 'CHECKED_IN'
+        ? 'CHECKED_IN'
+        : 'BOOKED';
 
       return {
         code,
         company,
         name,
+        email: String((raw && raw.email) || '').trim().toLowerCase(),
         table: String((raw && raw.table) || '').trim().toUpperCase(),
-        bookedSeats: Number((raw && raw.bookedSeats) || 0) || 1,
-        actualSeats: Number((raw && raw.actualSeats) || 0) || 0,
-        hasGift,
+        bookedSeats: Number((raw && raw.bookedSeats) || 0),
+        actualSeats: status === 'CHECKED_IN' ? Number((raw && raw.actualSeats) || 0) : 0,
+        hasGift: hasGift ? 'Có' : 'Không',
         giftInfo: hasGift ? giftInfo : '',
-        status: raw && raw.status === 'CHECKED_IN' ? 'CHECKED_IN' : 'BOOKED',
+        status,
+        mailStatus: String((raw && raw.mailStatus) || '').trim(),
         _fromSheet: Boolean(raw && raw._fromSheet)
       };
     }
@@ -659,7 +619,7 @@
       return 'BK' + String(maxSeq + 1).padStart(3, '0');
     }
 
-    let bookings = (JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultBookings).map(normalizeBookingItem_);
+    let bookings = (JSON.parse(localStorage.getItem(STORAGE_KEY)) || []).map(normalizeBookingItem_);
     let totalCapacity = Number(localStorage.getItem(CAP_KEY)) || 80;
     let currentLang = localStorage.getItem(LANG_KEY) === 'zh_Hant' ? 'zh_Hant' : 'vi';
     let lastCheckedInItem = null;
@@ -669,23 +629,17 @@
 
     let html5QrCode = null;
     let isCameraRunning = false;
-    let isStartingCamera = false;
-    let isStoppingCamera = false;
     let lastCamCode = '';
     let lastCamTime = 0;
 
     document.getElementById('totalCapacityInput').value = totalCapacity;
 
-    function isMobileViewport_() {
-      return window.matchMedia && window.matchMedia('(max-width: 640px)').matches;
-    }
-
     function getGuestDisplayLabel_(item) {
       if (!item) return '';
-      if (item.company && item.name && item.company !== item.name) {
+      if (item.company && item.company !== '-' && item.name && item.company !== item.name) {
         return `${item.company} (${item.name})`;
       }
-      return item.company || item.name || item.code;
+      return item.name || item.company || item.code;
     }
 
     function sendToProjector(payload) {
@@ -723,6 +677,7 @@
       document.getElementById('addTitle').textContent = lang.addTitle;
       document.getElementById('bCompany').placeholder = lang.bCompanyPlaceholder;
       document.getElementById('bName').placeholder = lang.bNamePlaceholder;
+      document.getElementById('bEmail').placeholder = lang.bEmailPlaceholder;
       document.getElementById('bTable').placeholder = lang.bTablePlaceholder;
       document.getElementById('bSeats').placeholder = lang.bSeatsPlaceholder;
       document.getElementById('bGiftInfo').placeholder = lang.bGiftInfoPlaceholder;
@@ -736,6 +691,7 @@
       document.getElementById('thTable').textContent = lang.thTable;
       document.getElementById('thBooked').textContent = lang.thBooked;
       document.getElementById('thActual').textContent = lang.thActual;
+      document.getElementById('thGift').textContent = lang.thGift;
       document.getElementById('thStatus').textContent = lang.thStatus;
       document.getElementById('thAction').textContent = lang.thAction;
       document.getElementById('guestModalTitle').textContent = lang.guestModalTitle;
@@ -776,7 +732,7 @@
 
     function callSheetJsonp_(params = {}) {
       return new Promise((resolve, reject) => {
-        if (!SHEET_WEB_APP_URL || SHEET_WEB_APP_URL.startsWith('DÁN_LINK')) {
+        if (!SHEET_WEB_APP_URL) {
           reject(new Error(t().errSyncUrl));
           return;
         }
@@ -885,38 +841,24 @@
             code,
             company: row.company,
             name: row.name,
+            email: row.email,
             table: row.table,
             bookedSeats: row.bookedSeats,
             actualSeats: row.actualSeats,
             hasGift: row.hasGift,
             giftInfo: row.giftInfo || row.giftinfo || '',
             status: row.status,
+            mailStatus: row.mailStatus,
             _fromSheet: true
           });
 
           const prev = localMap.get(code);
           if (!prev) {
-            merged.push({
-              ...parsed,
-              table: parsed.table || '',
-              _fromSheet: true
-            });
+            merged.push(parsed);
           } else {
-            const sheetStatus = parsed.status;
-            const sheetActual = Number(row.actualSeats || 0);
             merged.push({
               ...prev,
-              code,
-              company: String(row.company || '').trim() || prev.company || parsed.company,
-              name: String(row.name || '').trim() || prev.name || parsed.name,
-              table: parsed.table !== undefined ? parsed.table : (prev.table || ''),
-              bookedSeats: parsed.bookedSeats,
-              actualSeats: sheetStatus === 'CHECKED_IN'
-                ? (sheetActual || prev.actualSeats || parsed.bookedSeats)
-                : 0,
-              hasGift: parsed.hasGift,
-              giftInfo: parsed.giftInfo,
-              status: sheetStatus,
+              ...parsed,
               _fromSheet: true
             });
           }
@@ -960,7 +902,6 @@
     }
 
     function focusScanner(force = false) {
-      if (isMobileViewport_() && !force) return;
       if (!force && isUserTyping_()) return;
       const input = document.getElementById('checkinCode');
       if (input) {
@@ -1124,12 +1065,14 @@
       const lang = t();
       const companyInput = document.getElementById('bCompany');
       const nameInput = document.getElementById('bName');
+      const emailInput = document.getElementById('bEmail');
       const tableInput = document.getElementById('bTable');
       const seatsInput = document.getElementById('bSeats');
       const giftInput = document.getElementById('bGiftInfo');
 
       const company = companyInput.value.trim();
       const name = nameInput.value.trim();
+      const email = emailInput.value.trim().toLowerCase();
       const table = tableInput.value.trim().toUpperCase();
       const bookedSeats = Number(seatsInput.value);
       const giftInfo = giftInput.value.trim();
@@ -1145,6 +1088,7 @@
         code,
         company,
         name,
+        email,
         table,
         bookedSeats,
         actualSeats: 0,
@@ -1160,6 +1104,7 @@
 
       companyInput.value = '';
       nameInput.value = '';
+      emailInput.value = '';
       tableInput.value = '';
       seatsInput.value = '';
       giftInput.value = '';
@@ -1171,6 +1116,7 @@
           code,
           company,
           name,
+          email,
           bookedSeats,
           hasGift,
           giftInfo,
@@ -1274,11 +1220,11 @@
       const availableSeats = totalCapacity - seatedSeats;
 
       document.getElementById('stats').innerHTML = `
-        <div class="card"><h3>${lang.statTotalBookings}</h3><div class="num">${totalBookings}</div></div>
-        <div class="card"><h3>${lang.statCheckedIn}</h3><div class="num">${checkedInCount}/${totalBookings}</div></div>
-        <div class="card"><h3>${lang.statBookedSeats}</h3><div class="num">${totalBookedSeats}</div></div>
-        <div class="card"><h3>${lang.statSeatedNow}</h3><div class="num">${seatedSeats}</div></div>
-        <div class="card"><h3>${lang.statAvailable}</h3><div class="num" style="color:${availableSeats < 0 ? '#c62828' : '#2e7d32'}">${availableSeats}</div></div>
+        <div class="card"><h3>${escapeHtml_(lang.statTotalBookings)}</h3><div class="num">${totalBookings}</div></div>
+        <div class="card"><h3>${escapeHtml_(lang.statCheckedIn)}</h3><div class="num">${checkedInCount}/${totalBookings}</div></div>
+        <div class="card"><h3>${escapeHtml_(lang.statBookedSeats)}</h3><div class="num">${totalBookedSeats}</div></div>
+        <div class="card"><h3>${escapeHtml_(lang.statSeatedNow)}</h3><div class="num">${seatedSeats}</div></div>
+        <div class="card"><h3>${escapeHtml_(lang.statAvailable)}</h3><div class="num" style="color:${availableSeats < 0 ? '#c62828' : '#2e7d32'}">${availableSeats}</div></div>
       `;
 
       const codeFilter = (document.getElementById('filterCodeInput')?.value || '').trim().toUpperCase();
@@ -1287,33 +1233,38 @@
         : bookings;
 
       const tbody = document.getElementById('tableBody');
-      tbody.innerHTML = filteredBookings.map(b => `
-        <tr>
-          <td><b>${b.code}</b></td>
-          <td>${b.company || '-'}</td>
-          <td>${b.name}</td>
-          <td>${b.table || '-'}</td>
-          <td>${b.bookedSeats}</td>
-          <td>${b.status === 'CHECKED_IN' ? b.actualSeats : 0}</td>
-          <td>
-            <span class="badge ${b.status === 'CHECKED_IN' ? 'checked' : 'booked'}">
-              ${b.status === 'CHECKED_IN' ? lang.statusChecked : lang.statusBooked}
-            </span>
-          </td>
-          <td>
-            <div class="action-group">
-              <button type="button" class="assign-btn" onclick="assignTable('${b.code}')">${lang.assignTableBtn}</button>
-              <button type="button" class="danger" onclick="deleteBooking('${b.code}')">${lang.deleteBtn}</button>
-            </div>
-          </td>
-        </tr>
-      `).join('');
+      tbody.innerHTML = filteredBookings.map(b => {
+        const safeCode = escapeHtml_(b.code);
+        const giftDisplay = b.giftInfo ? escapeHtml_(b.giftInfo) : (b.hasGift === 'Có' ? 'Có' : '-');
+        return `
+          <tr>
+            <td><b>${safeCode}</b></td>
+            <td>${escapeHtml_(b.company || '-')}</td>
+            <td>${escapeHtml_(b.name)}</td>
+            <td>${escapeHtml_(b.table || '-')}</td>
+            <td>${Number(b.bookedSeats || 0)}</td>
+            <td>${b.status === 'CHECKED_IN' ? Number(b.actualSeats || 0) : 0}</td>
+            <td>${giftDisplay}</td>
+            <td>
+              <span class="badge ${b.status === 'CHECKED_IN' ? 'checked' : 'booked'}">
+                ${escapeHtml_(b.status === 'CHECKED_IN' ? lang.statusChecked : lang.statusBooked)}
+              </span>
+            </td>
+            <td>
+              <div class="action-group">
+                <button type="button" class="assign-btn" onclick="assignTable('${safeCode}')">${escapeHtml_(lang.assignTableBtn)}</button>
+                <button type="button" class="danger" onclick="deleteBooking('${safeCode}')">${escapeHtml_(lang.deleteBtn)}</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
     }
 
     function exportCSV() {
       const rows = [
-        ['Code', 'Company', 'Name', 'Table', 'BookedSeats', 'ActualSeats', 'GiftInfo', 'Status'],
-        ...bookings.map(b => [b.code, b.company, b.name, b.table, b.bookedSeats, b.actualSeats, b.giftInfo || '', b.status])
+        ['Code', 'Company', 'Name', 'Email', 'Table', 'BookedSeats', 'ActualSeats', 'HasGift', 'GiftInfo', 'Status'],
+        ...bookings.map(b => [b.code, b.company, b.name, b.email || '', b.table, b.bookedSeats, b.actualSeats, b.hasGift, b.giftInfo || '', b.status])
       ];
       const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
       const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
@@ -1326,121 +1277,59 @@
       focusScanner();
     }
 
-    function stopAllMediaTracks_() {
-      const box = document.getElementById('cameraReader');
-      if (!box) return;
-      box.querySelectorAll('video').forEach((vid) => {
-        try {
-          vid.pause();
-          const stream = vid.srcObject;
-          if (stream && typeof stream.getTracks === 'function') {
-            stream.getTracks().forEach((track) => {
-              try { track.stop(); } catch (_) {}
-            });
-          }
-          vid.srcObject = null;
-        } catch (_) {}
-      });
-    }
-
-    async function cleanupCameraInstance_(hideBox = true) {
-      if (isStoppingCamera) return;
-      isStoppingCamera = true;
-      const box = document.getElementById('cameraReader');
-      try {
-        if (html5QrCode) {
-          try {
-            if (isCameraRunning) {
-              await html5QrCode.stop();
-            }
-          } catch (_) {}
-          try {
-            await html5QrCode.clear();
-          } catch (_) {}
-        }
-        stopAllMediaTracks_();
-      } finally {
-        isCameraRunning = false;
-        isStartingCamera = false;
-        isStoppingCamera = false;
-        if (hideBox && box) {
-          box.classList.remove('show');
-          box.innerHTML = '';
-        }
-      }
-    }
-
     async function startCameraScanner() {
       const lang = t();
-      if (isCameraRunning || isStartingCamera) return;
+      if (isCameraRunning) return;
       if (typeof Html5Qrcode === 'undefined') {
         showStatus(lang.camError('Thiếu thư viện html5-qrcode'), false);
         return;
       }
 
-      isStartingCamera = true;
-      await cleanupCameraInstance_(false);
-
       const box = document.getElementById('cameraReader');
       box.classList.add('show');
 
       try {
-        html5QrCode = new Html5Qrcode('cameraReader', { verbose: false });
-        const qrboxSize = isMobileViewport_() ? 190 : 220;
+        if (!html5QrCode) {
+          html5QrCode = new Html5Qrcode('cameraReader');
+        }
         await html5QrCode.start(
           { facingMode: 'environment' },
-          { fps: 12, qrbox: { width: qrboxSize, height: qrboxSize } },
-          async (decodedText) => {
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => {
             const cleanCode = String(decodedText || '').trim().toUpperCase();
             const now = Date.now();
             if (!cleanCode) return;
-            if (cleanCode === lastCamCode && now - lastCamTime < 1500) return;
+            if (cleanCode === lastCamCode && now - lastCamTime < 2000) return;
             lastCamCode = cleanCode;
             lastCamTime = now;
 
             document.getElementById('checkinCode').value = cleanCode;
-            await stopCameraScanner(true);
             handleCheckin(cleanCode);
           },
           () => {}
         );
-
-        const vid = box.querySelector('video');
-        if (vid) {
-          vid.setAttribute('playsinline', 'true');
-          vid.setAttribute('webkit-playsinline', 'true');
-          vid.muted = true;
-          try { await vid.play(); } catch (_) {}
-        }
-
-        isStartingCamera = false;
         isCameraRunning = true;
         showStatus(lang.camStarted, true);
       } catch (err) {
-        await cleanupCameraInstance_(true);
+        box.classList.remove('show');
         showStatus(lang.camError(err && err.message ? err.message : err), false);
       }
     }
 
-    async function stopCameraScanner(quiet = false) {
+    async function stopCameraScanner() {
       const lang = t();
-      await cleanupCameraInstance_(true);
-      if (!quiet) {
-        showStatus(lang.camStopped, true);
-        if (!isMobileViewport_()) {
-          focusScanner();
-        }
+      const box = document.getElementById('cameraReader');
+      if (html5QrCode && isCameraRunning) {
+        try {
+          await html5QrCode.stop();
+          await html5QrCode.clear();
+        } catch (_) {}
       }
+      isCameraRunning = false;
+      box.classList.remove('show');
+      showStatus(lang.camStopped, true);
+      focusScanner();
     }
-
-    window.addEventListener('pagehide', () => {
-      stopAllMediaTracks_();
-      cleanupCameraInstance_(true);
-    });
-    window.addEventListener('beforeunload', () => {
-      stopAllMediaTracks_();
-      cleanupCameraInstance_(true);
-    });
 
     applyLanguageUI();
     render();
