@@ -404,12 +404,8 @@
   </div>
 
   <script>
-    const SHEET_WEB_APP_URL = (function () {
-      if (window.location && window.location.hostname && window.location.hostname.includes('script.google.com')) {
-        return window.location.origin + window.location.pathname;
-      }
-      return '';
-    })();
+    const SHEET_WEB_APP_URL =
+      'https://script.google.com/macros/s/AKfycbw5_M8Ly_AoQBQec9hS2U704I9lDv5RWJBrfCJU_xcGaffzt_S6DLy3B5qGptIuNnsm/exec';
 
     const STORAGE_KEY = 'bookings_scanner_v2';
     const CAP_KEY = 'total_capacity_scanner_v1';
@@ -771,46 +767,6 @@
     }
 
     function callBackend_(action, payload = {}) {
-      if (window.google && google.script && google.script.run) {
-        return new Promise((resolve, reject) => {
-          const onFail = (err) => reject(new Error((err && err.message) || String(err)));
-          if (action === 'list') {
-            google.script.run
-              .withSuccessHandler((rows) => resolve({ ok: true, bookings: Array.isArray(rows) ? rows : [] }))
-              .withFailureHandler(onFail)
-              .getBookingsList();
-            return;
-          }
-          if (action === 'create') {
-            google.script.run
-              .withSuccessHandler(resolve)
-              .withFailureHandler(onFail)
-              .submitBookingForm(payload);
-            return;
-          }
-          if (action === 'assign_table') {
-            google.script.run
-              .withSuccessHandler((res) => resolve(res || { ok: true }))
-              .withFailureHandler(onFail)
-              .assignTableRecord_(payload.code, payload.table);
-            return;
-          }
-          if (action === 'checkin') {
-            google.script.run
-              .withSuccessHandler((res) => resolve(res || { ok: true }))
-              .withFailureHandler(onFail)
-              .checkinRecord_(payload.code, payload.actualSeats);
-            return;
-          }
-          if (action === 'delete') {
-            google.script.run
-              .withSuccessHandler((res) => resolve(res || { ok: true }))
-              .withFailureHandler(onFail)
-              .deleteBookingRecord_(payload.code);
-            return;
-          }
-        });
-      }
       return callSheetJsonp_({ action, ...payload });
     }
 
