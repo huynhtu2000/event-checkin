@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Check-in Chỗ Ngồi Bằng Máy Quét (Scanner)</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
@@ -62,12 +62,19 @@
       margin-top: 10px;
       display: none;
       max-width: 380px;
-      border-radius: 8px;
+      border-radius: 10px;
       overflow: hidden;
       border: 1px solid #d0d7de;
       background: #000;
     }
     .camera-box.show {
+      display: block;
+    }
+    #cameraReader video {
+      width: 100% !important;
+      height: auto !important;
+      max-height: 290px;
+      object-fit: cover;
       display: block;
     }
     .list-header {
@@ -249,22 +256,51 @@
     }
     @media (max-width: 640px) {
       body {
-        margin: 12px auto;
-        padding: 0 10px;
+        margin: 10px auto 28px;
+        padding: 10px 10px calc(24px + env(safe-area-inset-bottom));
       }
       .top-bar h2 {
         font-size: 18px;
         margin: 0;
+        line-height: 1.3;
       }
       .top-bar > div {
         width: 100%;
+      }
+      .top-bar button,
+      button,
+      input {
+        min-height: 44px;
+        touch-action: manipulation;
       }
       .top-bar button {
         padding: 9px 10px;
         font-size: 13px;
       }
+      .stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      .card {
+        padding: 12px;
+        border-radius: 10px;
+      }
+      .card .num {
+        font-size: 22px;
+      }
+      input {
+        font-size: 16px;
+      }
+      #checkinCode {
+        font-size: 17px;
+      }
+      .camera-box {
+        max-width: 100%;
+      }
       .form-row {
         flex-direction: column;
+        gap: 10px;
       }
       .form-row input,
       .form-row button {
@@ -292,6 +328,15 @@
         font-size: 13px;
         white-space: nowrap;
       }
+      .guest-count-box {
+        padding: 20px 16px;
+      }
+      .guest-count-actions {
+        flex-direction: column;
+      }
+      .guest-count-actions button {
+        width: 100%;
+      }
     }
   </style>
 </head>
@@ -315,7 +360,6 @@
     <div class="form-row">
       <input
         id="checkinCode"
-        autofocus
         placeholder="Đưa mã vào máy quét (tự động nhận khi có Enter)..."
         onkeydown="if(event.key==='Enter'){ event.preventDefault(); handleCheckin(); }"
       />
@@ -625,10 +669,16 @@
 
     let html5QrCode = null;
     let isCameraRunning = false;
+    let isStartingCamera = false;
+    let isStoppingCamera = false;
     let lastCamCode = '';
     let lastCamTime = 0;
 
     document.getElementById('totalCapacityInput').value = totalCapacity;
+
+    function isMobileViewport_() {
+      return window.matchMedia && window.matchMedia('(max-width: 640px)').matches;
+    }
 
     function getGuestDisplayLabel_(item) {
       if (!item) return '';
@@ -764,41 +814,6 @@
       });
     }
 
-    let pendingWriteSyncTimer_ = null;
-    let writeSyncCooldownUntil_ = 0;
-
-    function schedulePostWriteSync_(delayMs = 1200) {
-      writeSyncCooldownUntil_ = Date.now() + delayMs + 1500;
-      if (pendingWriteSyncTimer_) clearTimeout(pendingWriteSyncTimer_);
-      pendingWriteSyncTimer_ = setTimeout(() => {
-        pendingWriteSyncTimer_ = null;
-        syncFromSheet({ silent: true, force: true });
-      }, delayMs);
-    }
-
-    function callSheetPost_(action, payload = {}) {
-      return new Promise((resolve, reject) => {
-        if (!SHEET_WEB_APP_URL || SHEET_WEB_APP_URL.startsWith('DÁN_LINK')) {
-          reject(new Error(t().errSyncUrl));
-          return;
-        }
-        const body = JSON.stringify({ action, ...payload });
-        fetch(SHEET_WEB_APP_URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body
-        })
-          .then(() => {
-            schedulePostWriteSync_(1200);
-            resolve({ ok: true, queued: true });
-          })
-          .catch((err) => {
-            reject(new Error((err && err.message) || 'Không gửi được POST tới Google Apps Script.'));
-          });
-      });
-    }
-
     function callBackend_(action, payload = {}) {
       if (window.google && google.script && google.script.run) {
         return new Promise((resolve, reject) => {
@@ -840,18 +855,14 @@
           }
         });
       }
-      if (action === 'list') {
-        return callSheetJsonp_({ action, ...payload });
-      }
-      return callSheetPost_(action, payload);
+      return callSheetJsonp_({ action, ...payload });
     }
 
     async function syncFromSheet(options = {}) {
-      const { silent = false, force = false } = options;
+      const { silent = false } = options;
       const lang = t();
 
       if (isSyncingSheet) return;
-      if (!force && silent && Date.now() < writeSyncCooldownUntil_) return;
       isSyncingSheet = true;
 
       try {
@@ -949,6 +960,7 @@
     }
 
     function focusScanner(force = false) {
+      if (isMobileViewport_() && !force) return;
       if (!force && isUserTyping_()) return;
       const input = document.getElementById('checkinCode');
       if (input) {
@@ -1314,59 +1326,121 @@
       focusScanner();
     }
 
+    function stopAllMediaTracks_() {
+      const box = document.getElementById('cameraReader');
+      if (!box) return;
+      box.querySelectorAll('video').forEach((vid) => {
+        try {
+          vid.pause();
+          const stream = vid.srcObject;
+          if (stream && typeof stream.getTracks === 'function') {
+            stream.getTracks().forEach((track) => {
+              try { track.stop(); } catch (_) {}
+            });
+          }
+          vid.srcObject = null;
+        } catch (_) {}
+      });
+    }
+
+    async function cleanupCameraInstance_(hideBox = true) {
+      if (isStoppingCamera) return;
+      isStoppingCamera = true;
+      const box = document.getElementById('cameraReader');
+      try {
+        if (html5QrCode) {
+          try {
+            if (isCameraRunning) {
+              await html5QrCode.stop();
+            }
+          } catch (_) {}
+          try {
+            await html5QrCode.clear();
+          } catch (_) {}
+        }
+        stopAllMediaTracks_();
+      } finally {
+        isCameraRunning = false;
+        isStartingCamera = false;
+        isStoppingCamera = false;
+        if (hideBox && box) {
+          box.classList.remove('show');
+          box.innerHTML = '';
+        }
+      }
+    }
+
     async function startCameraScanner() {
       const lang = t();
-      if (isCameraRunning) return;
+      if (isCameraRunning || isStartingCamera) return;
       if (typeof Html5Qrcode === 'undefined') {
         showStatus(lang.camError('Thiếu thư viện html5-qrcode'), false);
         return;
       }
 
+      isStartingCamera = true;
+      await cleanupCameraInstance_(false);
+
       const box = document.getElementById('cameraReader');
       box.classList.add('show');
 
       try {
-        if (!html5QrCode) {
-          html5QrCode = new Html5Qrcode('cameraReader');
-        }
+        html5QrCode = new Html5Qrcode('cameraReader', { verbose: false });
+        const qrboxSize = isMobileViewport_() ? 190 : 220;
         await html5QrCode.start(
           { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 220, height: 220 } },
-          (decodedText) => {
+          { fps: 12, qrbox: { width: qrboxSize, height: qrboxSize } },
+          async (decodedText) => {
             const cleanCode = String(decodedText || '').trim().toUpperCase();
             const now = Date.now();
             if (!cleanCode) return;
-            if (cleanCode === lastCamCode && now - lastCamTime < 2000) return;
+            if (cleanCode === lastCamCode && now - lastCamTime < 1500) return;
             lastCamCode = cleanCode;
             lastCamTime = now;
 
             document.getElementById('checkinCode').value = cleanCode;
+            await stopCameraScanner(true);
             handleCheckin(cleanCode);
           },
           () => {}
         );
+
+        const vid = box.querySelector('video');
+        if (vid) {
+          vid.setAttribute('playsinline', 'true');
+          vid.setAttribute('webkit-playsinline', 'true');
+          vid.muted = true;
+          try { await vid.play(); } catch (_) {}
+        }
+
+        isStartingCamera = false;
         isCameraRunning = true;
         showStatus(lang.camStarted, true);
       } catch (err) {
-        box.classList.remove('show');
+        await cleanupCameraInstance_(true);
         showStatus(lang.camError(err && err.message ? err.message : err), false);
       }
     }
 
-    async function stopCameraScanner() {
+    async function stopCameraScanner(quiet = false) {
       const lang = t();
-      const box = document.getElementById('cameraReader');
-      if (html5QrCode && isCameraRunning) {
-        try {
-          await html5QrCode.stop();
-          await html5QrCode.clear();
-        } catch (_) {}
+      await cleanupCameraInstance_(true);
+      if (!quiet) {
+        showStatus(lang.camStopped, true);
+        if (!isMobileViewport_()) {
+          focusScanner();
+        }
       }
-      isCameraRunning = false;
-      box.classList.remove('show');
-      showStatus(lang.camStopped, true);
-      focusScanner();
     }
+
+    window.addEventListener('pagehide', () => {
+      stopAllMediaTracks_();
+      cleanupCameraInstance_(true);
+    });
+    window.addEventListener('beforeunload', () => {
+      stopAllMediaTracks_();
+      cleanupCameraInstance_(true);
+    });
 
     applyLanguageUI();
     render();
