@@ -404,7 +404,8 @@
   </div>
 
   <script>
-    const SHEET_WEB_APP_URL = '[https://script.google.com/macros/s/AKfycbw5_M8Ly_AoQBQec9hS2U704I9lDv5RWJBrfCJU_xcGaffzt_S6DLy3B5qGptIuNnsm/exec](https://script.google.com/macros/s/AKfycbw5_M8Ly_AoQBQec9hS2U704I9lDv5RWJBrfCJU_xcGaffzt_S6DLy3B5qGptIuNnsm/exec)';
+    const SHEET_WEB_APP_URL =
+      'https://script.google.com/macros/s/AKfycbyq2MjG-IsSkG5i7Yhjuq9FLcRtwzxNskX7XxT73VBV6CXwI_63oZNA1a9Eq3wlnuIX/exec';
 
     const STORAGE_KEY = 'bookings_scanner_v2';
     const CAP_KEY = 'total_capacity_scanner_v1';
@@ -560,7 +561,7 @@
         errAddInvalid: '請完整填寫公司名稱、代表人與有效座位數。',
         okAdded: (code, seats, table) => `已新增訂位 ${code}（${seats} 席${table ? `，桌號 ${table}` : ''}）。`,
         errAddSyncFail: (msg) => `已於本機新增，但同步 Google Sheet 失敗：${msg}`,
-        errSyncUrl: '尚未設定 SHEET_WEB_APP_URL。',
+        errSyncUrl: '尚未設定 SHEET_WEB_APP_URL.',
         errSyncData: 'Google Sheet 回傳的資料格式不正確。',
         errSyncFail: (msg) => `同步 Google Sheet 失敗：${msg}`
       }
